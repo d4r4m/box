@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>메타데이터 지우기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --card: #ffffff;
+    --text: #18181b;
+    --sub: #71717a;
+    --line: #e4e4e7;
+    --accent: #2563eb;
+    --accent-soft: #eff4ff;
+    --ok: #16a34a;
+    --ok-soft: #ecfdf3;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100dvh;
+    padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 40px 20px 0; }
+
+  header h1 { font-size: 26px; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.02em; }
+  header p { margin: 0; color: var(--sub); font-size: 15px; word-break: keep-all; }
+
+  .drop {
+    margin-top: 28px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; text-align: center;
+    min-height: 200px; padding: 28px 20px;
+    background: var(--card);
+    border: 1.5px dashed #d4d4d8;
+    border-radius: var(--radius);
+    transition: border-color .15s, background .15s;
+    cursor: pointer;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .drop-icon {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center;
+  }
+  .drop strong { font-size: 17px; font-weight: 600; }
+  .drop span { color: var(--sub); font-size: 14px; }
+  .only-desktop { display: inline; }
+  @media (hover: none) { .only-desktop { display: none; } }
+
+  .list-head {
+    display: none; align-items: center; justify-content: space-between;
+    margin: 28px 2px 12px;
+  }
+  .list-head.show { display: flex; }
+  .list-head .count { font-size: 15px; font-weight: 600; }
+  .list-head .count small { color: var(--sub); font-weight: 400; margin-left: 6px; }
+  .text-btn { color: var(--sub); font-size: 14px; padding: 6px 8px; border-radius: 8px; }
+  .text-btn:hover { background: #ececee; color: var(--text); }
+
+  .grid {
+    display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  @media (max-width: 420px) { .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
+
+  .item {
+    background: var(--card); border-radius: 14px; overflow: hidden;
+    border: 1px solid var(--line); position: relative;
+    animation: pop .2s ease-out;
+  }
+  @keyframes pop { from { opacity: 0; transform: scale(.97); } }
+  .thumb {
+    aspect-ratio: 1;
+    background-color: #f4f4f5;
+    background-image:
+      linear-gradient(45deg, #ececee 25%, transparent 25%),
+      linear-gradient(-45deg, #ececee 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #ececee 75%),
+      linear-gradient(-45deg, transparent 75%, #ececee 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .meta { padding: 10px 12px 12px; }
+  .name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; gap: 6px; }
+  .size { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: #f4f4f5; color: var(--sub); white-space: nowrap; flex: none;
+  }
+  .badge.done { background: var(--ok-soft); color: var(--ok); }
+  .badge.error { background: var(--danger-soft); color: var(--danger); }
+  .remove {
+    position: absolute; top: 8px; right: 8px;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(24,24,27,.55); color: #fff;
+    display: grid; place-items: center;
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  }
+  .remove:hover { background: rgba(24,24,27,.8); }
+
+  .note {
+    margin: 28px 2px 0; font-size: 13px; color: var(--sub);
+    display: flex; gap: 8px; align-items: flex-start; word-break: keep-all;
+  }
+  .note svg { flex: none; margin-top: 2px; }
+
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(255,255,255,.92);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+    z-index: 10;
+  }
+  .bar-inner { max-width: 720px; margin: 0 auto; display: flex; gap: 10px; }
+  .btn {
+    flex: 1; height: 52px; border-radius: 14px;
+    font-size: 16px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform .08s, background .15s, opacity .15s;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:not(:disabled):hover { background: #1d4ed8; }
+  .btn-secondary { background: #f4f4f5; color: var(--text); }
+  .btn-secondary:not(:disabled):hover { background: #e9e9ec; }
+  .btn-danger { background: var(--danger); color: #fff; }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(24,24,27,.4);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .modal {
+    width: 100%; max-width: 380px;
+    background: var(--card); border-radius: 20px;
+    padding: 28px 24px 20px; text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,.15);
+    transform: translateY(12px) scale(.98); transition: transform .2s;
+  }
+  .overlay.open .modal { transform: none; }
+  .modal-icon {
+    width: 52px; height: 52px; margin: 0 auto 16px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .modal-icon.danger { background: var(--danger-soft); color: var(--danger); }
+  .modal h2 { font-size: 19px; margin: 0 0 8px; font-weight: 700; letter-spacing: -0.01em; word-break: keep-all; }
+  .modal p { margin: 0 0 24px; color: var(--sub); font-size: 15px; word-break: keep-all; }
+  .modal .actions { display: flex; gap: 8px; }
+  .modal .btn { height: 48px; font-size: 15px; }
+
+  @media (max-width: 520px) {
+    .overlay { align-items: flex-end; padding: 0; }
+    .modal {
+      max-width: none; border-radius: 22px 22px 0 0;
+      padding: 12px 20px calc(20px + env(safe-area-inset-bottom));
+      transform: translateY(100%);
+    }
+    .modal::before {
+      content: ""; display: block; width: 36px; height: 4px; border-radius: 2px;
+      background: #d4d4d8; margin: 0 auto 20px;
+    }
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 10px);
+    background: #18181b; color: #fff; font-size: 14px;
+    padding: 11px 18px; border-radius: 12px;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    z-index: 60; max-width: calc(100vw - 32px); text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header>
+    <h1>메타데이터 지우기</h1>
+    <p>사진의 EXIF·위치 정보 같은 메타데이터만 지워요. 화질과 파일 형식, 이름은 그대로예요.</p>
+  </header>
+
+  <label class="drop" id="drop" tabindex="0" role="button" aria-label="이미지 선택">
+    <input type="file" id="fileInput" class="sr-only" accept="image/png,image/jpeg,image/webp" multiple>
+    <div class="drop-icon">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"/></svg>
+    </div>
+    <strong>이미지 선택하기</strong>
+    <span>PNG · JPG · WebP, 여러 장 한 번에<span class="only-desktop"> · 끌어다 놓기 · 붙여넣기(Ctrl+V)</span></span>
+  </label>
+
+  <div class="list-head" id="listHead">
+    <div class="count" id="count"></div>
+    <button class="text-btn" id="clearBtn" type="button">모두 지우기</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="note">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <span>모든 처리는 내 기기 안에서만 이뤄져요. 이미지는 어디에도 업로드되지 않아요.</span>
+  </div>
+</main>
+
+<nav class="bar">
+  <div class="bar-inner">
+    <button class="btn btn-secondary" id="zipBtn" type="button" disabled>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
+      ZIP으로 받기
+    </button>
+    <button class="btn btn-primary" id="allBtn" type="button" disabled>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+      이미지로 받기
+    </button>
+  </div>
+</nav>
+
+<div class="overlay" id="overlay" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle" aria-describedby="mDesc">
+    <div class="modal-icon" id="mIcon"></div>
+    <h2 id="mTitle"></h2>
+    <p id="mDesc"></p>
+    <div class="actions">
+      <button class="btn btn-secondary" id="mCancel" type="button">취소</button>
+      <button class="btn btn-primary" id="mOk" type="button">확인</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* =========================================================
+   메타데이터 제거 (픽셀 데이터는 건드리지 않고 바이트 단위로 잘라냄)
+   ========================================================= */
+
+const ascii = (u8, start, len) => String.fromCharCode(...u8.subarray(start, start + len));
+
+function detectType(u8) {
+  if (u8.length > 8 && u8[0] === 0x89 && ascii(u8, 1, 3) === 'PNG') return 'png';
+  if (u8.length > 3 && u8[0] === 0xFF && u8[1] === 0xD8 && u8[2] === 0xFF) return 'jpeg';
+  if (u8.length > 12 && ascii(u8, 0, 4) === 'RIFF' && ascii(u8, 8, 4) === 'WEBP') return 'webp';
+  return null;
+}
+
+/* PNG: 이미지 표시에 필요한 청크만 남기고, 텍스트·EXIF·시간 등은 삭제 */
+const PNG_KEEP = new Set([
+  'IHDR', 'PLTE', 'IDAT', 'IEND',            // 필수
+  'tRNS', 'bKGD', 'sBIT', 'pHYs',            // 투명도·표시 관련
+  'gAMA', 'cHRM', 'sRGB', 'iCCP', 'cICP', 'mDCV', 'cLLI', // 색 표현 (지우면 색이 달라질 수 있음)
+  'acTL', 'fcTL', 'fdAT'                     // 움직이는 PNG(APNG)
+]);
+
+function stripPng(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const parts = [u8.subarray(0, 8)];
+  let p = 8;
+  while (p + 12 <= u8.length) {
+    const len = dv.getUint32(p);
+    const type = ascii(u8, p + 4, 4);
+    const end = p + 12 + len;
+    if (end > u8.length) throw new Error('손상된 PNG');
+    if (PNG_KEEP.has(type)) parts.push(u8.subarray(p, end));
+    p = end;
+    if (type === 'IEND') break; // IEND 뒤에 숨겨진 데이터도 버림
+  }
+  return parts;
+}
+
+/* JPEG: EXIF·XMP·IPTC·주석·썸네일 삭제. 색 프로필(ICC)과 Adobe 색 정보는 유지.
+   사진 회전 정보는 지우면 사진이 눕기 때문에, 회전값 하나만 담은 최소 EXIF로 다시 넣음. */
+function readExifOrientation(u8, start, end) {
+  const t = start; // TIFF 헤더 시작
+  if (end - t < 8) return 1;
+  const le = u8[t] === 0x49; // 'II'
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const u16 = (o) => dv.getUint16(o, le);
+  const u32 = (o) => dv.getUint32(o, le);
+  const ifd = t + u32(t + 4);
+  if (ifd + 2 > end) return 1;
+  const n = u16(ifd);
+  for (let i = 0; i < n; i++) {
+    const e = ifd + 2 + i * 12;
+    if (e + 12 > end) break;
+    if (u16(e) === 0x0112) {
+      const v = u16(e + 8);
+      return v >= 1 && v <= 8 ? v : 1;
+    }
+  }
+  return 1;
+}
+
+function minimalExif(orientation) {
+  // FFE1 + 길이 + "Exif\0\0" + TIFF(빅엔디언) + IFD 1개(Orientation만)
+  return new Uint8Array([
+    0xFF, 0xE1, 0x00, 0x22,
+    0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+    0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08,
+    0x00, 0x01,
+    0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00
+  ]);
+}
+
+function stripJpeg(u8) {
+  const parts = [u8.subarray(0, 2)];
+  let p = 2, orientation = 1, app0Index = -1;
+  while (p < u8.length) {
+    if (u8[p] !== 0xFF) throw new Error('손상된 JPEG');
+    while (u8[p + 1] === 0xFF) p++; // 채움 바이트
+    const m = u8[p + 1];
+    if (m === 0xD9) { parts.push(u8.subarray(p, p + 2)); break; } // EOI 뒤 데이터(추가 이미지 등) 버림
+    if (m === 0x01 || (m >= 0xD0 && m <= 0xD8)) { parts.push(u8.subarray(p, p + 2)); p += 2; continue; }
+
+    const len = (u8[p + 2] << 8) | u8[p + 3];
+    const end = p + 2 + len;
+    if (end > u8.length) throw new Error('손상된 JPEG');
+    const seg = u8.subarray(p, end);
+    let keep = true;
+
+    if (m >= 0xE0 && m <= 0xEF) {
+      const id = ascii(u8, p + 4, Math.min(12, len - 2));
+      keep = (m === 0xE0 && id.startsWith('JFIF\0')) ||
+             (m === 0xE2 && id.startsWith('ICC_PROFILE')) ||
+             (m === 0xEE && id.startsWith('Adobe'));
+      if (m === 0xE1 && id.startsWith('Exif\0')) orientation = readExifOrientation(u8, p + 10, end);
+      if (keep && m === 0xE0 && app0Index < 0) app0Index = parts.length;
+    } else if (m === 0xFE) {
+      keep = false; // 주석
+    }
+    if (keep) parts.push(seg);
+    p = end;
+
+    if (m === 0xDA) { // 이미지 데이터: 다음 마커까지 그대로 복사
+      let q = p;
+      while (q < u8.length) {
+        if (u8[q] === 0xFF) {
+          const n = u8[q + 1];
+          if (n === 0x00 || (n >= 0xD0 && n <= 0xD7)) { q += 2; continue; }
+          if (n === 0xFF) { q++; continue; }
+          break;
+        }
+        q++;
+      }
+      parts.push(u8.subarray(p, q));
+      p = q;
+    }
+  }
+  if (orientation !== 1) parts.splice(app0Index >= 0 ? app0Index + 1 : 1, 0, minimalExif(orientation));
+  return parts;
+}
+
+/* WebP: EXIF·XMP 청크 삭제 후 헤더 플래그와 크기 수정 */
+function stripWebp(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const parts = [];
+  let p = 12;
+  const riffEnd = Math.min(u8.length, 8 + dv.getUint32(4, true));
+  while (p + 8 <= riffEnd) {
+    const id = ascii(u8, p, 4);
+    const size = dv.getUint32(p + 4, true);
+    const end = p + 8 + size + (size & 1);
+    if (p + 8 + size > u8.length) throw new Error('손상된 WebP');
+    if (id === 'EXIF' || id === 'XMP ') { p = end; continue; }
+    let chunk = u8.subarray(p, Math.min(end, u8.length));
+    if (id === 'VP8X') {
+      chunk = chunk.slice();
+      chunk[8] &= ~(0x08 | 0x04); // EXIF, XMP 있음 표시 끄기
+    }
+    parts.push(chunk);
+    p = end;
+  }
+  const body = parts.reduce((s, c) => s + c.length, 0);
+  const head = new Uint8Array(12);
+  head.set(u8.subarray(0, 12));
+  new DataView(head.buffer).setUint32(4, body + 4, true);
+  return [head, ...parts];
+}
+
+const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
+
+async function cleanFile(file) {
+  const u8 = new Uint8Array(await file.arrayBuffer());
+  const type = detectType(u8);
+  if (!type) throw new Error('unsupported');
+  const parts = type === 'png' ? stripPng(u8) : type === 'jpeg' ? stripJpeg(u8) : stripWebp(u8);
+  // 이름은 원본 그대로, 형식도 원본 그대로
+  return new File(parts, file.name, { type: MIME[type], lastModified: Date.now() });
+}
+
+/* =========================================================
+   ZIP 만들기 (압축 없이 원본 바이트 그대로 저장)
+   ========================================================= */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function uniqueNames(names) {
+  const used = new Set();
+  return names.map(name => {
+    if (!used.has(name)) { used.add(name); return name; }
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : '';
+    let i = 1, n;
+    do { n = `${base} (${i++})${ext}`; } while (used.has(n));
+    used.add(n);
+    return n;
+  });
+}
+
+async function makeZip(fileList) {
+  const enc = new TextEncoder();
+  const d = new Date();
+  const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const names = uniqueNames(fileList.map(f => f.name));
+  const out = [], central = [];
+  let offset = 0;
+
+  for (let i = 0; i < fileList.length; i++) {
+    const data = new Uint8Array(await fileList[i].arrayBuffer());
+    const name = enc.encode(names[i]);
+    const crc = crc32(data);
+
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true);
+    lh.setUint16(4, 20, true);
+    lh.setUint16(6, 0x0800, true); // 파일 이름 UTF-8 (한글 이름 깨짐 방지)
+    lh.setUint16(8, 0, true);      // 압축 안 함
+    lh.setUint16(10, dosTime, true);
+    lh.setUint16(12, dosDate, true);
+    lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true);
+    lh.setUint32(22, data.length, true);
+    lh.setUint16(26, name.length, true);
+    lh.setUint16(28, 0, true);
+    out.push(lh.buffer, name, data);
+
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true);
+    ch.setUint16(4, 20, true);
+    ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true);
+    ch.setUint16(14, dosDate, true);
+    ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true);
+    ch.setUint32(24, data.length, true);
+    ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(ch.buffer, name);
+
+    offset += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((s, c) => s + (c.byteLength ?? c.length), 0);
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true);
+  eocd.setUint16(8, fileList.length, true);
+  eocd.setUint16(10, fileList.length, true);
+  eocd.setUint32(12, cdSize, true);
+  eocd.setUint32(16, offset, true);
+  return new Blob([...out, ...central, eocd.buffer], { type: 'application/zip' });
+}
+
+/* =========================================================
+   화면
+   ========================================================= */
+const $ = (id) => document.getElementById(id);
+const items = []; // { id, src, url, out, state: 'busy'|'done'|'error' }
+
+const ICONS = {
+  download: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>',
+  zip: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>',
+  trash: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'
+};
+
+const isTouch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const readyFiles = () => items.filter(i => i.state === 'done').map(i => i.out);
+const canShare = (fs) => isTouch && fs.length > 0 && !!navigator.canShare && navigator.canShare({ files: fs });
+
+function formatSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+function addFiles(list) {
+  const imgs = [...list].filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
+  if (!imgs.length) { toast('이미지 파일만 올릴 수 있어요'); return; }
+  imgs.forEach(src => {
+    const item = { id: Math.random().toString(36).slice(2), src, url: URL.createObjectURL(src), out: null, state: 'busy' };
+    items.push(item);
+    cleanFile(src).then(out => {
+      item.out = out; item.state = 'done';
+    }).catch(() => {
+      item.state = 'error';
+    }).finally(render);
+  });
+  render();
+}
+
+function removeItem(id) {
+  const i = items.findIndex(f => f.id === id);
+  if (i < 0) return;
+  URL.revokeObjectURL(items[i].url);
+  items.splice(i, 1);
+  render();
+}
+
+function render() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  items.forEach(f => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    const label = { busy: '처리 중', done: '완료', error: '지원 안 함' }[f.state];
+    const size = f.state === 'done' ? f.out.size : f.src.size;
+    el.innerHTML = `
+      <div class="thumb"><img alt="" loading="lazy"></div>
+      <button class="remove" type="button" aria-label="삭제">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <div class="meta">
+        <div class="name"></div>
+        <div class="row">
+          <span class="size">${formatSize(size)}</span>
+          <span class="badge ${f.state}">${label}</span>
+        </div>
+      </div>`;
+    el.querySelector('img').src = f.url;
+    el.querySelector('.name').textContent = f.src.name;
+    el.querySelector('.name').title = f.src.name;
+    el.querySelector('.remove').onclick = () => removeItem(f.id);
+    grid.appendChild(el);
+  });
+
+  const done = readyFiles();
+  const total = done.reduce((s, f) => s + f.size, 0);
+  $('listHead').classList.toggle('show', items.length > 0);
+  $('count').innerHTML = `${items.length}장<small>${formatSize(total)}</small>`;
+
+  const ready = done.length > 0 && !items.some(f => f.state === 'busy');
+  $('allBtn').disabled = !ready;
+  $('zipBtn').disabled = !ready;
+}
+
+/* ===== 확인창 ===== */
+function confirmBox({ icon = 'download', danger = false, title, desc, ok = '확인' }) {
+  return new Promise(resolve => {
+    const ov = $('overlay');
+    $('mIcon').innerHTML = ICONS[icon];
+    $('mIcon').className = 'modal-icon' + (danger ? ' danger' : '');
+    $('mTitle').textContent = title;
+    $('mDesc').textContent = desc;
+    $('mOk').textContent = ok;
+    $('mOk').className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+
+    const lastFocus = document.activeElement;
+    ov.classList.add('open');
+    ov.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => $('mOk').focus(), 50);
+
+    const close = (result) => {
+      ov.classList.remove('open');
+      ov.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      $('mOk').onclick = $('mCancel').onclick = ov.onclick = null;
+      document.removeEventListener('keydown', onKey);
+      if (lastFocus) lastFocus.focus();
+      resolve(result);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(false); };
+    $('mOk').onclick = () => close(true);
+    $('mCancel').onclick = () => close(false);
+    ov.onclick = (e) => { if (e.target === ov) close(false); };
+    document.addEventListener('keydown', onKey);
+  });
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function saveBlob(blob, name) {
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+/* ===== 이벤트 ===== */
+$('fileInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+
+const drop = $('drop');
+drop.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fileInput').click(); }
+});
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); if (!drop.contains(e.target)) addFiles(e.dataTransfer.files); });
+document.addEventListener('paste', e => { if (e.clipboardData && e.clipboardData.files.length) addFiles(e.clipboardData.files); });
+
+$('allBtn').onclick = async () => {
+  const fs = readyFiles();
+  const share = canShare(fs);
+  const ok = await confirmBox({
+    icon: 'download',
+    title: `이미지 ${fs.length}장을 받을까요?`,
+    desc: share
+      ? '공유 창이 열리면 "이미지 저장"을 눌러 사진 앱에 한 번에 저장하세요.'
+      : '원본 이름과 형식 그대로 한 장씩 저장돼요. 브라우저가 묻는다면 여러 파일 다운로드를 허용해 주세요.',
+    ok: share ? '저장하기' : '다운로드'
+  });
+  if (!ok) return;
+
+  if (share) {
+    try {
+      await navigator.share({ files: fs });
+    } catch (err) {
+      if (err.name !== 'AbortError') toast('공유 창을 열지 못했어요. 다시 눌러 주세요.');
+    }
+    return;
+  }
+  toast('다운로드를 시작했어요');
+  for (const f of fs) { saveBlob(f, f.name); await sleep(350); }
+};
+
+$('zipBtn').onclick = async () => {
+  const fs = readyFiles();
+  const ok = await confirmBox({
+    icon: 'zip',
+    title: 'ZIP 파일로 받을까요?',
+    desc: `이미지 ${fs.length}장을 하나의 ZIP 파일로 묶어요. 이미지는 압축되지 않고 그대로 들어가요.`,
+    ok: 'ZIP 받기'
+  });
+  if (!ok) return;
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  const name = `images_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}.zip`;
+  saveBlob(await makeZip(fs), name);
+  toast('ZIP 파일을 저장했어요');
+};
+
+$('clearBtn').onclick = async () => {
+  const ok = await confirmBox({
+    icon: 'trash', danger: true,
+    title: '모두 지울까요?',
+    desc: `올린 이미지 ${items.length}장이 목록에서 사라져요.`,
+    ok: '모두 지우기'
+  });
+  if (!ok) return;
+  items.forEach(f => URL.revokeObjectURL(f.url));
+  items.length = 0;
+  render();
+  toast('목록을 비웠어요');
+};
+</script>
+</body>
+</html>
