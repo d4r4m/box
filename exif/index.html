@@ -191,6 +191,15 @@
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+  .inapp {
+    display: none; margin-top: 24px; padding: 16px;
+    background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius);
+    font-size: 14px; color: #78350f; word-break: keep-all;
+  }
+  .inapp.show { display: block; }
+  .inapp strong { display: block; font-size: 15px; margin-bottom: 4px; color: #451a03; }
+  .inapp .btn { margin-top: 12px; width: 100%; height: 46px; font-size: 15px; background: #18181b; color: #fff; }
+
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 </head>
@@ -201,6 +210,12 @@
     <h1>메타데이터 지우기</h1>
     <p>사진의 EXIF·위치 정보 같은 메타데이터만 지워요. 화질과 파일 형식, 이름은 그대로예요.</p>
   </header>
+
+  <div class="inapp" id="inapp">
+    <strong>이 앱 안에서는 파일을 저장할 수 없어요</strong>
+    <span id="inappDesc">크롬이나 사파리 같은 브라우저에서 열어 주세요.</span>
+    <button class="btn" id="inappBtn" type="button">다른 브라우저로 열기</button>
+  </div>
 
   <label class="drop" id="drop" tabindex="0" role="button" aria-label="이미지 선택">
     <input type="file" id="fileInput" class="sr-only" accept="image/png,image/jpeg,image/webp" multiple>
@@ -251,6 +266,38 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script>
+/* =========================================================
+   카카오톡 등 앱 안 브라우저: 파일 저장이 막혀 있어서 바깥 브라우저로 넘김
+   ========================================================= */
+const UA = navigator.userAgent;
+const IS_ANDROID = /Android/i.test(UA);
+const IS_KAKAO = /KAKAOTALK/i.test(UA);
+const IS_LINE = /\bLine\//i.test(UA);
+const IN_APP = IS_KAKAO || IS_LINE ||
+  /Instagram|FBAN|FBAV|FB_IAB|NAVER\(inapp|DaumApps|everytimeApp|BAND\/|Twitter|; wv\)/i.test(UA);
+
+function openExternal() {
+  const url = location.href;
+  if (IS_KAKAO) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url); return true; }
+  if (IS_LINE) { location.href = url + (url.includes('?') ? '&' : '?') + 'openExternalBrowser=1'; return true; }
+  if (IS_ANDROID) {
+    location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+    return true;
+  }
+  return false; // 아이폰의 다른 앱들은 자동으로 넘길 방법이 없음
+}
+
+if (IN_APP) {
+  const canAuto = IS_KAKAO || IS_LINE || IS_ANDROID;
+  document.getElementById('inapp').classList.add('show');
+  if (!canAuto) {
+    document.getElementById('inappDesc').textContent = '오른쪽 위(또는 아래) ⋯ 메뉴에서 "Safari로 열기"를 눌러 주세요.';
+    document.getElementById('inappBtn').style.display = 'none';
+  }
+  document.getElementById('inappBtn').onclick = openExternal;
+  if (canAuto) openExternal(); // 들어오자마자 자동으로 넘김
+}
+
 /* =========================================================
    메타데이터 제거 (픽셀 데이터는 건드리지 않고 바이트 단위로 잘라냄)
    ========================================================= */
@@ -508,9 +555,10 @@ const ICONS = {
   trash: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'
 };
 
-const isTouch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+// 공유 창으로 "이미지 저장"이 되는 건 아이폰·아이패드뿐. 안드로이드는 공유 창에 저장 버튼이 없어서 바로 다운로드.
+const IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const readyFiles = () => items.filter(i => i.state === 'done').map(i => i.out);
-const canShare = (fs) => isTouch && fs.length > 0 && !!navigator.canShare && navigator.canShare({ files: fs });
+const canShare = (fs) => IS_IOS && fs.length > 0 && !!navigator.canShare && navigator.canShare({ files: fs });
 
 function formatSize(b) {
   if (b < 1024) return b + ' B';
@@ -644,7 +692,22 @@ window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => { e.preventDefault(); if (!drop.contains(e.target)) addFiles(e.dataTransfer.files); });
 document.addEventListener('paste', e => { if (e.clipboardData && e.clipboardData.files.length) addFiles(e.clipboardData.files); });
 
+function guardInApp() {
+  if (!IN_APP) return false;
+  const canAuto = IS_KAKAO || IS_LINE || IS_ANDROID;
+  confirmBox({
+    icon: 'download',
+    title: '다른 브라우저에서 받아 주세요',
+    desc: canAuto
+      ? '이 앱 안에서는 파일을 저장할 수 없어요. 브라우저로 연 다음 이미지를 다시 올려 주세요.'
+      : '이 앱 안에서는 파일을 저장할 수 없어요. ⋯ 메뉴에서 "Safari로 열기"를 누른 다음 이미지를 다시 올려 주세요.',
+    ok: canAuto ? '브라우저로 열기' : '확인'
+  }).then(ok => { if (ok && canAuto) openExternal(); });
+  return true;
+}
+
 $('allBtn').onclick = async () => {
+  if (guardInApp()) return;
   const fs = readyFiles();
   const share = canShare(fs);
   const ok = await confirmBox({
@@ -652,7 +715,9 @@ $('allBtn').onclick = async () => {
     title: `이미지 ${fs.length}장을 받을까요?`,
     desc: share
       ? '공유 창이 열리면 "이미지 저장"을 눌러 사진 앱에 한 번에 저장하세요.'
-      : '원본 이름과 형식 그대로 한 장씩 저장돼요. 브라우저가 묻는다면 여러 파일 다운로드를 허용해 주세요.',
+      : IS_ANDROID
+        ? '원본 이름과 형식 그대로 다운로드 폴더에 저장돼요. 여러 파일을 받을지 물으면 허용을 눌러 주세요.'
+        : '원본 이름과 형식 그대로 한 장씩 저장돼요. 브라우저가 묻는다면 여러 파일 다운로드를 허용해 주세요.',
     ok: share ? '저장하기' : '다운로드'
   });
   if (!ok) return;
@@ -670,6 +735,7 @@ $('allBtn').onclick = async () => {
 };
 
 $('zipBtn').onclick = async () => {
+  if (guardInApp()) return;
   const fs = readyFiles();
   const ok = await confirmBox({
     icon: 'zip',
