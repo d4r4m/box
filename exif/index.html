@@ -57,6 +57,7 @@
   }
   .drop strong { font-size: 17px; font-weight: 600; }
   .drop span { color: var(--sub); font-size: 14px; }
+  .android-note { font-size: 12px !important; color: #a1a1aa !important; }
   .only-desktop { display: inline; }
   @media (hover: none) { .only-desktop { display: none; } }
 
@@ -224,6 +225,7 @@
     </div>
     <strong>이미지 선택하기</strong>
     <span>PNG · JPG · WebP, 여러 장 한 번에<span class="only-desktop"> · 끌어다 놓기 · 붙여넣기(Ctrl+V)</span></span>
+    <span class="android-note" id="androidNote" hidden>원래 파일 이름을 지키려고 파일 선택 창으로 열려요</span>
   </label>
 
   <div class="list-head" id="listHead">
@@ -271,6 +273,12 @@
    ========================================================= */
 const UA = navigator.userAgent;
 const IS_ANDROID = /Android/i.test(UA);
+// 안드로이드 크롬의 '사진 선택' 창은 파일 이름을 1000012345.jpg 같은 숫자로 바꿔서 넘겨줌.
+// 이미지 외 형식을 하나 섞으면 원래 이름이 유지되는 '파일 선택' 창이 열림 (이미지만 처리하고 나머지는 걸러냄)
+if (IS_ANDROID) {
+  document.getElementById('fileInput').accept = 'image/png,image/jpeg,image/webp,application/octet-stream';
+  document.getElementById('androidNote').hidden = false;
+}
 const IS_KAKAO = /KAKAOTALK/i.test(UA);
 const IS_LINE = /\bLine\//i.test(UA);
 const IN_APP = IS_KAKAO || IS_LINE ||
